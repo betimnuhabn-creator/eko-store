@@ -2,7 +2,11 @@
 // Add as a PHP snippet (Snippets → Add New → Run everywhere). The "<?php" line is added by the plugin.
 //
 // 1. Login on the website fails → the app is asked (Supabase Edge Function "account-link").
-//    Right app password → the WordPress user is created, or its password set to this one.
+//    Right app password → the WordPress user is created (or, for a linked user, its password
+//    set to this one). A website user made on the website itself is never changed from the app.
+// 5. Registration on the website → the app account is created at once (same password).
+//    An e-mail that already has an app account is not registered again: "log in with the
+//    app password" instead.
 // 2. /wp-json/eko/v1/verify  – the app asks the website to check a password (secret header only).
 // 3. /wp-json/eko/v1/role    – wholesale approved/revoked in the app → role "Wholesale Customer".
 // 4. Role "Wholesale Customer" given/removed here → approved/revoked in the app.
@@ -59,6 +63,10 @@ add_filter( 'authenticate', function ( $user, $username, $password ) {
 	if ( empty( $d['ok'] ) ) {
 		return $user;
 	}
+	// a website user made on the website itself is never changed from the app
+	if ( $existing && ! get_user_meta( $existing->ID, 'eko_link', true ) ) {
+		return $user;
+	}
 	$GLOBALS['eko_link_quiet'] = true;
 	if ( $existing ) {
 		wp_set_password( $password, $existing->ID );
@@ -87,6 +95,7 @@ add_filter( 'authenticate', function ( $user, $username, $password ) {
 		if ( ! empty( $d['business_name'] ) ) {
 			update_user_meta( $id, 'billing_company', sanitize_text_field( $d['business_name'] ) );
 		}
+		update_user_meta( $id, 'eko_link', 1 );
 	}
 	$u = new WP_User( $id );
 	if ( ! empty( $d['wholesale'] ) && ! in_array( 'wholesale_customer', (array) $u->roles, true ) ) {
@@ -159,4 +168,50 @@ add_action( 'set_user_role', function ( $user_id, $role, $old_roles ) {
 		return;
 	}
 	eko_link_call( array( 'action' => 'wholesale', 'email' => $u->user_email, 'wholesale' => $is ) );
+}, 10, 3 );
+
+// 5a. Website registration: an e-mail that already has an app account → log in instead.
+add_filter( 'woocommerce_registration_errors', function ( $errors, $username, $email ) {
+	if ( ! eko_link_ready() || ! is_email( $email ) || get_user_by( 'email', $email ) ) {
+		return $errors;
+	}
+	$res = eko_link_call( array( 'action' => 'exists', 'email' => $email ) );
+	if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+		return $errors;
+	}
+	$d = json_decode( wp_remote_retrieve_body( $res ), true );
+	if ( ! empty( $d['exists'] ) ) {
+		$errors->add( 'eko_app_account', 'Ky email ka llogari në aplikacionin EKO Store. Kyçuni me email-in dhe fjalëkalimin e aplikacionit (pa u regjistruar përsëri).' );
+	}
+	return $errors;
+}, 10, 3 );
+
+// 5b. Website registration done → the app account is created with the same password.
+add_action( 'woocommerce_created_customer', function ( $customer_id, $data, $password_generated ) {
+	if ( ! eko_link_ready() || empty( $data['user_email'] ) || empty( $data['user_pass'] ) ) {
+		return;
+	}
+	$u = get_user_by( 'id', $customer_id );
+	if ( ! $u || eko_link_is_staff( $u ) ) {
+		return;
+	}
+	$first = isset( $_POST['billing_first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_first_name'] ) ) : (string) $u->first_name;
+	$last  = isset( $_POST['billing_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_last_name'] ) ) : (string) $u->last_name;
+	$phone = isset( $_POST['billing_phone'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_phone'] ) ) : (string) get_user_meta( $customer_id, 'billing_phone', true );
+	$biz   = isset( $_POST['billing_company'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_company'] ) ) : (string) get_user_meta( $customer_id, 'billing_company', true );
+	$res   = eko_link_call( array(
+		'action'        => 'wp_register',
+		'email'         => $data['user_email'],
+		'password'      => $data['user_pass'],
+		'full_name'     => trim( $first . ' ' . $last ),
+		'phone'         => $phone,
+		'business_name' => $biz,
+	) );
+	if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+		return;
+	}
+	$d = json_decode( wp_remote_retrieve_body( $res ), true );
+	if ( ! empty( $d['ok'] ) && 'created' === ( $d['result'] ?? '' ) ) {
+		update_user_meta( $customer_id, 'eko_link', 1 );   // both accounts made together: password changes follow
+	}
 }, 10, 3 );

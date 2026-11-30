@@ -43,6 +43,16 @@ async function appLoginWithLink(email, password) {
 }
 const tick = () => fetch(`${URL}/functions/v1/woo-sync`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 const uniq = (n) => `${n}.${Date.now()}${Math.floor(Math.random() * 1000)}@test.local`;
+/** WooCommerce "My account → Register" as wc_create_new_customer() runs it: validation filter, user, then the action. */
+const siteRegister = (email, pw, { first = 'Dita', last = 'Reg', phone = '+38344999888', company = '' } = {}) => php(`
+  $e = apply_filters('woocommerce_registration_errors', new WP_Error(), '', ${JSON.stringify(email)});
+  if ($e->has_errors()) { echo 'ERR:' . $e->get_error_code(); return; }
+  $data = array('user_login' => 'reg' . rand(), 'user_pass' => ${JSON.stringify(pw)}, 'user_email' => ${JSON.stringify(email)}, 'role' => 'customer');
+  $id = wp_insert_user($data);
+  $_POST['billing_first_name'] = ${JSON.stringify(first)}; $_POST['billing_last_name'] = ${JSON.stringify(last)};
+  $_POST['billing_phone'] = ${JSON.stringify(phone)}; $_POST['billing_company'] = ${JSON.stringify(company)};
+  do_action('woocommerce_created_customer', $id, $data, false);
+  echo 'OK:' . get_user_meta($id, 'eko_link', true);`);
 
 before(async () => {
   woo = await startWooMock(8099);
@@ -153,6 +163,55 @@ describe('safety', () => {
     siteCreate(email, 'RatePass123');
     for (let i = 0; i < 10; i++) assert.equal((await link(email, `bad-${i}-pass`)).status, 200);
     assert.equal((await link(email, 'RatePass123')).status, 429, 'blocked even with the right password');
+    assert.equal(sql(`select count(*) from auth.users where email='${email}'`), '0');
+  });
+});
+
+describe('registration on the website → app account at once', () => {
+  test('registered on the website: the app account exists immediately (name, phone, business), same password; admins see the customer', async () => {
+    const email = uniq('reg');
+    assert.equal(siteRegister(email, 'RegPass123', { company: 'Dyqani Reg' }), 'OK:1');
+    const p = ok(await service.from('profiles').select('full_name,phone,business_name,role,wholesale_status').eq('email', email).single());
+    assert.deepEqual(p, { full_name: 'Dita Reg', phone: '+38344999888', business_name: 'Dyqani Reg', role: 'retail', wholesale_status: 'none' });
+    const listed = ok(await admin.c.from('profiles').select('email').eq('email', email));
+    assert.equal(listed.length, 1, 'visible to the administrator (Klientët)');
+    assert.equal(await appLogin(email, 'RegPass123'), true, 'plain app login, no link needed');
+    // linked: a password changed on the website follows in the app, and the other way round
+    php(`wp_set_password('RegNew456', get_user_by('email', ${JSON.stringify(email)})->ID);`);
+    assert.equal(await appLoginWithLink(email, 'RegNew456'), true);
+    const id = sql(`select id from auth.users where email='${email}'`);
+    ok(await service.auth.admin.updateUserById(id, { password: 'AppNew789' }));
+    assert.equal(siteLogin(email, 'AppNew789'), 'OK:customer');
+  });
+
+  test('e-mail that already has an app account: not registered again; logging in with the app password creates the website user', async () => {
+    const u = await signUp('regclash');
+    assert.equal(siteRegister(u.email, 'Other12345'), 'ERR:eko_app_account');
+    assert.equal(siteUser(u.email), 'NONE');
+    assert.equal(await appLogin(u.email, 'secret123'), true, 'app password unchanged');
+    assert.equal(siteLogin(u.email, 'secret123'), 'OK:customer');
+  });
+
+  test('nobody takes over an account through the other system', async () => {
+    // app account made in the app; someone creates a website user with that e-mail and another password
+    const u = await signUp('takeapp');
+    siteCreate(u.email, 'Attacker123');
+    assert.equal((await link(u.email, 'Attacker123')).json.ok, false);
+    assert.equal(await appLogin(u.email, 'Attacker123'), false);
+    assert.equal(await appLogin(u.email, 'secret123'), true, 'app account untouched');
+    // website user made on the website; someone creates an app account with that e-mail and another password
+    const email = uniq('takeweb');
+    siteCreate(email, 'WebOwner123');
+    ok(await service.auth.admin.createUser({ email, password: 'Attacker456', email_confirm: true }));
+    assert.equal(siteLogin(email, 'Attacker456'), 'ERR');
+    assert.equal(siteLogin(email, 'WebOwner123'), 'OK:customer', 'website user untouched');
+  });
+
+  test('registration calls need the secret', async () => {
+    const call = (body, secret) => fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-EKO-Link': secret } : {}) }, body: JSON.stringify(body) });
+    const email = uniq('nosecret');
+    assert.equal((await call({ action: 'wp_register', email, password: 'Pass12345' })).status, 401);
+    assert.equal((await call({ action: 'exists', email: admin.email })).status, 401);
     assert.equal(sql(`select count(*) from auth.users where email='${email}'`), '0');
   });
 });

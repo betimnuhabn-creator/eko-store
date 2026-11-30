@@ -10,6 +10,17 @@
 //     so the website creates / updates its user.
 // POST { action: "wholesale", email, wholesale }     (the website; header X-EKO-Link: secret)
 //   → "Wholesale Customer" role set/removed on the website → approved/revoked in the app.
+// POST { action: "exists", email }                    (the website registration form; secret)
+//   → { exists }: an e-mail that already has an app account is not registered again on the
+//     website; the customer logs in there with the app password instead.
+// POST { action: "wp_register", email, password, full_name, phone, business_name }  (secret)
+//   → a customer registered on the website: the app account is created at once (same password),
+//     so the customer shows in the app / panel before ever opening the app.
+//
+// Linked accounts: an app account created through the link carries app_metadata.eko_link.
+// Only such accounts follow a password changed on the website; an app account the customer
+// made in the app itself is never changed from the website (someone registering on the
+// website with another person's e-mail cannot take over that person's app account).
 //
 // Every login through the link: at most 10 per e-mail per 15 minutes.
 // Secrets: WOO_URL (https://eko-store.com), EKO_LINK_SECRET (same value as in the WordPress snippet).
@@ -88,24 +99,41 @@ async function websiteVerify(email: string, password: string): Promise<Json | nu
   return d?.ok ? d : null;
 }
 
+/** Was this app account created through the link (website ⇄ app)? */
+async function isLinked(userId: string): Promise<boolean> {
+  const r = await fetch(`${BASE}/auth/v1/admin/users/${userId}`, { headers: serviceHeaders() });
+  if (!r.ok) return false;
+  const u = await r.json().catch(() => ({}));
+  return u?.app_metadata?.eko_link === true;
+}
+
+/** New app account for a website customer (marked as linked). */
+async function createLinkedUser(email: string, password: string, meta: Json): Promise<string | null> {
+  const r = await fetch(`${BASE}/auth/v1/admin/users`, {
+    method: 'POST', headers: serviceHeaders(),
+    body: JSON.stringify({ email, password, email_confirm: true, user_metadata: meta, app_metadata: { eko_link: true } }),
+  });
+  const u = await r.json().catch(() => ({}));
+  return r.ok && u?.id ? String(u.id) : null;
+}
+
+const clip = (v: unknown, n: number) => String(v ?? '').trim().slice(0, n);
+
 async function appLogin(email: string, password: string): Promise<Response> {
   const info = await rpc('link_user_info', { p_email: email });
   if (info?.role === 'admin') return reply(200, { ok: false });                 // administrators are never linked
+  // an app account made in the app itself is never changed from the website
+  if (info?.id && !(await isLinked(info.id))) return reply(200, { ok: false });
   const site = await websiteVerify(email, password);
   if (!site) return reply(200, { ok: false });
-  const meta = { full_name: String(site.full_name ?? '').slice(0, 200), phone: String(site.phone ?? '').slice(0, 50) };
+  const meta = { full_name: clip(site.full_name, 200), phone: clip(site.phone, 50) };
   let userId: string | null = info?.id ?? null;
   if (userId) {
     const r = await fetch(`${BASE}/auth/v1/admin/users/${userId}`, { method: 'PUT', headers: serviceHeaders(), body: JSON.stringify({ password }) });
     if (!r.ok) return reply(200, { ok: false, error: 'update_failed' });
   } else {
-    const r = await fetch(`${BASE}/auth/v1/admin/users`, {
-      method: 'POST', headers: serviceHeaders(),
-      body: JSON.stringify({ email, password, email_confirm: true, user_metadata: meta }),
-    });
-    const u = await r.json().catch(() => ({}));
-    if (!r.ok || !u?.id) return reply(200, { ok: false, error: 'create_failed' });
-    userId = u.id;
+    userId = await createLinkedUser(email, password, meta);
+    if (!userId) return reply(200, { ok: false, error: 'create_failed' });
   }
   if (site.wholesale === true) await rpc('link_set_wholesale', { p_user: userId, p_wholesale: true });
   return reply(200, { ok: true, created: !info });
@@ -138,6 +166,18 @@ Deno.serve(async (req) => {
       if (!(await supabasePasswordOk(email, password))) return reply(200, { ok: false });
       return reply(200, { ok: true, full_name: info.full_name ?? '', phone: info.phone ?? '', business_name: info.business_name ?? '',
         wholesale: info.wholesale_status === 'approved' });
+    }
+    if (body.action === 'exists') {
+      return reply(200, { ok: true, exists: !!info });
+    }
+    if (body.action === 'wp_register') {
+      if (password.length < 6 || password.length > 200) return reply(200, { ok: false, error: 'bad_password' });
+      if (info) return reply(200, { ok: true, result: 'exists' });                // never changed from here
+      const meta: Json = { full_name: clip(body.full_name, 200), phone: clip(body.phone, 50) };
+      const biz = clip(body.business_name, 200);
+      if (biz) meta.business_name = biz;
+      const id = await createLinkedUser(email, password, meta);
+      return reply(200, id ? { ok: true, result: 'created' } : { ok: false, error: 'create_failed' });
     }
     if (body.action === 'wholesale') {
       if (!info || info.role === 'admin') return reply(200, { ok: true, result: 'no_app_account' });
