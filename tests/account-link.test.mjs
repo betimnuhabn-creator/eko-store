@@ -216,6 +216,59 @@ describe('registration on the website → app account at once', () => {
   });
 });
 
+describe('deleted in the app → the linked website account is deleted too', () => {
+  const del = async (token, body) => {
+    const r = await fetch(`${URL}/functions/v1/delete-account`, {
+      method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  const idOf = (email) => sql(`select id from auth.users where email='${email}'`);
+
+  test('administrator deletes a customer registered on the website → gone on the website too', async () => {
+    const email = uniq('delreg');
+    assert.equal(siteRegister(email, 'DelPass123'), 'OK:1');
+    const r = await del(admin.token, { action: 'admin_delete', user_id: idOf(email), admin_password: 'secret123' });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.website, 'deleted');
+    assert.equal(siteUser(email), 'NONE');
+    assert.equal(sql(`select count(*) from auth.users where email='${email}'`), '0');
+  });
+
+  test('a website customer who came to the app deletes their own account → website account deleted too', async () => {
+    const email = uniq('delself');
+    siteCreate(email, 'SelfPass123');
+    assert.equal(await appLoginWithLink(email, 'SelfPass123'), true);
+    const { data } = await client().auth.signInWithPassword({ email, password: 'SelfPass123' });
+    const r = await del(data.session.access_token, { action: 'self', password: 'SelfPass123' });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.website, 'deleted');
+    assert.equal(siteUser(email), 'NONE');
+  });
+
+  test('accounts that are not linked: the website account stays', async () => {
+    const u = await signUp('delnolink');
+    siteCreate(u.email, 'SomeoneElse123');            // made separately on the website
+    const r = await del(admin.token, { action: 'admin_delete', user_id: u.id, admin_password: 'secret123' });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(r.json.website, 'not_linked');
+    assert.equal(siteUser(u.email).split('|')[0], 'customer', 'website user untouched');
+    const none = await signUp('delnone');               // no website account at all
+    const r2 = await del(admin.token, { action: 'admin_delete', user_id: none.id, admin_password: 'secret123' });
+    assert.equal(r2.json.website, 'none');
+  });
+
+  test('the website delete endpoint needs the secret', async () => {
+    const email = uniq('delsecret');
+    siteCreate(email, 'Keep12345');
+    for (const h of [{}, { 'X-EKO-Link': 'wrong-secret-wrong-secret' }]) {
+      const r = await fetch(`${SITE}/wp-json/eko/v1/delete`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify({ email, app_linked: true }) });
+      assert.equal(r.status, 401);
+    }
+    assert.equal(siteUser(email).split('|')[0], 'customer');
+  });
+});
+
 describe('app login screen (Expo web build of the Android screens)', () => {
   test('a website-only customer logs into the app with the website e-mail and password', async () => {
     const { spawn } = await import('node:child_process');

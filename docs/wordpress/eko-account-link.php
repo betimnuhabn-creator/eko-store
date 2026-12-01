@@ -10,6 +10,8 @@
 // 2. /wp-json/eko/v1/verify  – the app asks the website to check a password (secret header only).
 // 3. /wp-json/eko/v1/role    – wholesale approved/revoked in the app → role "Wholesale Customer".
 // 4. Role "Wholesale Customer" given/removed here → approved/revoked in the app.
+// 6. /wp-json/eko/v1/delete  – a customer deleted in the app → the LINKED website user is deleted
+//    too (orders are kept). A website user that is not linked is never deleted from the app.
 // Administrators / shop managers are never linked or changed. Passwords are never stored in plain text or logged.
 
 // ▼▼ The same long random value as EKO_LINK_SECRET in Supabase → Edge Functions → Secrets ▼▼
@@ -149,6 +151,31 @@ add_action( 'rest_api_init', function () {
 				$GLOBALS['eko_link_quiet'] = false;
 			}
 			return array( 'ok' => true, 'result' => $want === $has ? 'unchanged' : ( $want ? 'wholesale' : 'customer' ) );
+		},
+	) );
+	register_rest_route( 'eko/v1', '/delete', array(
+		'methods'             => 'POST',
+		'permission_callback' => '__return_true',
+		'callback'            => function ( WP_REST_Request $r ) {
+			if ( ! eko_link_secret_ok( $r->get_header( 'x-eko-link' ) ) ) {
+				return new WP_REST_Response( array( 'ok' => false ), 401 );
+			}
+			$u = get_user_by( 'email', sanitize_email( (string) $r->get_param( 'email' ) ) );
+			if ( ! $u ) {
+				return array( 'ok' => true, 'result' => 'none' );
+			}
+			if ( eko_link_is_staff( $u ) ) {
+				return array( 'ok' => true, 'result' => 'skipped' );
+			}
+			// only a linked user: made through the link here, or the app account made from this one
+			if ( ! $r->get_param( 'app_linked' ) && ! get_user_meta( $u->ID, 'eko_link', true ) ) {
+				return array( 'ok' => true, 'result' => 'not_linked' );
+			}
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+			$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID', 'orderby' => 'ID' ) );
+			// anything the user wrote goes to the first administrator; WooCommerce orders stay
+			$done = wp_delete_user( $u->ID, $admins ? (int) $admins[0] : null );
+			return array( 'ok' => true, 'result' => $done ? 'deleted' : 'failed' );
 		},
 	) );
 } );
