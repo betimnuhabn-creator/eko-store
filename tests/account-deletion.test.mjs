@@ -7,6 +7,13 @@ import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
 import { KEY, URL, client, delivery, denied, makeAdmin, ok, service, signUp, sql } from './helpers.mjs';
 
+/** The answer also says what happened on the website (eko-store.com); checked in account-link.test.mjs. */
+function withoutSite(r) {
+  const { website, ...json } = r.json ?? {};
+  assert.equal(typeof website, 'string', 'website result present');
+  return { status: r.status, json };
+}
+
 const FN = `${URL}/functions/v1/delete-account`;
 async function call(token, body, method = 'POST') {
   const res = await fetch(FN, {
@@ -96,7 +103,7 @@ describe('the customer deletes their own account', () => {
   test('WITHOUT orders: everything deleted, cannot log in again, not among the customers', async () => {
     const u = await customerWith('del-self-0');
     const r = await call(u.token, { action: 'self', password: 'secret123' });
-    assert.deepEqual(r, { status: 200, json: { ok: true, orders_kept: 0, open_orders: 0 } });
+    assert.deepEqual(withoutSite(r), { status: 200, json: { ok: true, orders_kept: 0, open_orders: 0 } });
     assert.equal(await authUserExists(u.id), false, 'not in Supabase Authentication');
     assertGone(u);
     assert.equal(await canLogin(u.email), false, 'cannot log in');
@@ -115,7 +122,7 @@ describe('the customer deletes their own account', () => {
   test('WITH orders: orders and lines kept (unlinked) for accounting, the rest deleted', async () => {
     const u = await customerWith('del-self-2', 3, 1);
     const r = await call(u.token, { action: 'self', password: 'secret123' });
-    assert.deepEqual(r, { status: 200, json: { ok: true, orders_kept: 3, open_orders: 1 } });
+    assert.deepEqual(withoutSite(r), { status: 200, json: { ok: true, orders_kept: 3, open_orders: 1 } });
     assertGone(u);
     assertOrdersKept(u);
     assert.equal(await canLogin(u.email), false);
@@ -151,7 +158,7 @@ describe('the administrator deletes a customer', () => {
   test('customer WITHOUT orders', async () => {
     const u = await customerWith('del-adm-0');
     const r = await call(admin.token, { action: 'admin_delete', user_id: u.id, admin_password: 'secret123' });
-    assert.deepEqual(r, { status: 200, json: { ok: true, orders_kept: 0, open_orders: 0 } });
+    assert.deepEqual(withoutSite(r), { status: 200, json: { ok: true, orders_kept: 0, open_orders: 0 } });
     assertGone(u);
     assert.equal(await canLogin(u.email), false);
     assert.equal(sql(`select via||'|'||admin_id from public.account_deletion_audit where deleted_user_id='${u.id}'`), `admin|${admin.id}`);
@@ -162,7 +169,7 @@ describe('the administrator deletes a customer', () => {
     const u = await customerWith('del-adm-2', 2, 2);
     sql(`insert into public.password_reset_audit (admin_id, admin_email, customer_id, customer_email) values ('${admin.id}','${admin.email}','${u.id}','${u.email}')`);
     const r = await call(admin.token, { action: 'admin_delete', user_id: u.id, admin_password: 'secret123' });
-    assert.deepEqual(r, { status: 200, json: { ok: true, orders_kept: 2, open_orders: 2 } });
+    assert.deepEqual(withoutSite(r), { status: 200, json: { ok: true, orders_kept: 2, open_orders: 2 } });
     assertGone(u);
     assertOrdersKept(u);
     assert.equal(sql(`select customer_email from public.password_reset_audit where customer_id='${u.id}'`), '');
