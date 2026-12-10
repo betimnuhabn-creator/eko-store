@@ -226,13 +226,16 @@ add_action( 'woocommerce_created_customer', function ( $customer_id, $data, $pas
 	$last  = isset( $_POST['billing_last_name'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_last_name'] ) ) : (string) $u->last_name;
 	$phone = isset( $_POST['billing_phone'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_phone'] ) ) : (string) get_user_meta( $customer_id, 'billing_phone', true );
 	$biz   = isset( $_POST['billing_company'] ) ? sanitize_text_field( wp_unslash( $_POST['billing_company'] ) ) : (string) get_user_meta( $customer_id, 'billing_company', true );
+	$nui   = isset( $_POST['eko_nui'] ) ? sanitize_text_field( wp_unslash( $_POST['eko_nui'] ) ) : (string) get_user_meta( $customer_id, 'eko_nui', true );
 	$res   = eko_link_call( array(
-		'action'        => 'wp_register',
-		'email'         => $data['user_email'],
-		'password'      => $data['user_pass'],
-		'full_name'     => trim( $first . ' ' . $last ),
-		'phone'         => $phone,
-		'business_name' => $biz,
+		'action'              => 'wp_register',
+		'email'               => $data['user_email'],
+		'password'            => $data['user_pass'],
+		'full_name'           => trim( $first . ' ' . $last ),
+		'phone'               => $phone,
+		'business_name'       => $biz,
+		'business_number'     => $nui,
+		'requested_wholesale' => '' !== $biz,   // a company → wholesale request in the app
 	) );
 	if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
 		return;

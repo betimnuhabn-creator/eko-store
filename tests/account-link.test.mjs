@@ -44,13 +44,14 @@ async function appLoginWithLink(email, password) {
 const tick = () => fetch(`${URL}/functions/v1/woo-sync`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 const uniq = (n) => `${n}.${Date.now()}${Math.floor(Math.random() * 1000)}@test.local`;
 /** WooCommerce "My account → Register" as wc_create_new_customer() runs it: validation filter, user, then the action. */
-const siteRegister = (email, pw, { first = 'Dita', last = 'Reg', phone = '+38344999888', company = '' } = {}) => php(`
-  $e = apply_filters('woocommerce_registration_errors', new WP_Error(), '', ${JSON.stringify(email)});
-  if ($e->has_errors()) { echo 'ERR:' . $e->get_error_code(); return; }
-  $data = array('user_login' => 'reg' . rand(), 'user_pass' => ${JSON.stringify(pw)}, 'user_email' => ${JSON.stringify(email)}, 'role' => 'customer');
-  $id = wp_insert_user($data);
+const siteRegister = (email, pw, { first = 'Dita', last = 'Reg', phone = '+38344999888', company = 'Biznesi Reg', nui = '811223344' } = {}) => php(`
   $_POST['billing_first_name'] = ${JSON.stringify(first)}; $_POST['billing_last_name'] = ${JSON.stringify(last)};
   $_POST['billing_phone'] = ${JSON.stringify(phone)}; $_POST['billing_company'] = ${JSON.stringify(company)};
+  $_POST['eko_nui'] = ${JSON.stringify(nui)};
+  $e = apply_filters('woocommerce_registration_errors', new WP_Error(), '', ${JSON.stringify(email)});
+  if ($e->has_errors()) { echo 'ERR:' . implode(',', $e->get_error_codes()); return; }
+  $data = array('user_login' => 'reg' . rand(), 'user_pass' => ${JSON.stringify(pw)}, 'user_email' => ${JSON.stringify(email)}, 'role' => 'customer');
+  $id = wp_insert_user($data);
   do_action('woocommerce_created_customer', $id, $data, false);
   echo 'OK:' . get_user_meta($id, 'eko_link', true);`);
 
@@ -171,8 +172,12 @@ describe('registration on the website → app account at once', () => {
   test('registered on the website: the app account exists immediately (name, phone, business), same password; admins see the customer', async () => {
     const email = uniq('reg');
     assert.equal(siteRegister(email, 'RegPass123', { company: 'Dyqani Reg' }), 'OK:1');
-    const p = ok(await service.from('profiles').select('full_name,phone,business_name,role,wholesale_status').eq('email', email).single());
-    assert.deepEqual(p, { full_name: 'Dita Reg', phone: '+38344999888', business_name: 'Dyqani Reg', role: 'retail', wholesale_status: 'none' });
+    const p = ok(await service.from('profiles').select('full_name,phone,business_name,business_number,role,wholesale_status').eq('email', email).single());
+    assert.deepEqual(p, { full_name: 'Dita Reg', phone: '+38344999888', business_name: 'Dyqani Reg', business_number: '811223344', role: 'retail', wholesale_status: 'pending' },
+      'company details arrive; a wholesale REQUEST (pending), never approved automatically');
+    assert.equal(sql(`select count(*) from public.notifications n join public.profiles a on a.id=n.recipient_id where a.role='admin' and n.type='wholesale_request' and n.data->>'email'='${email}'`) !== '0', true, 'administrators are told about the request');
+    assert.equal(php(`$u = get_user_by('email', ${JSON.stringify(email)}); echo $u->first_name . '|' . $u->last_name . '|' . get_user_meta($u->ID, 'billing_company', true) . '|' . get_user_meta($u->ID, 'eko_nui', true) . '|' . get_user_meta($u->ID, 'billing_phone', true);`),
+      'Dita|Reg|Dyqani Reg|811223344|+38344999888', 'saved on the website customer');
     const listed = ok(await admin.c.from('profiles').select('email').eq('email', email));
     assert.equal(listed.length, 1, 'visible to the administrator (Klientët)');
     assert.equal(await appLogin(email, 'RegPass123'), true, 'plain app login, no link needed');
@@ -182,6 +187,19 @@ describe('registration on the website → app account at once', () => {
     const id = sql(`select id from auth.users where email='${email}'`);
     ok(await service.auth.admin.updateUserById(id, { password: 'AppNew789' }));
     assert.equal(siteLogin(email, 'AppNew789'), 'OK:customer');
+  });
+
+  test('the website registration form asks for name, surname, company, NUI and phone', async () => {
+    const email = uniq('regform');
+    assert.equal(siteRegister(email, 'Form12345', { first: '', last: '', company: '', nui: '', phone: '' }),
+      'ERR:eko_billing_first_name,eko_billing_last_name,eko_billing_company,eko_eko_nui,eko_billing_phone');
+    assert.equal(siteRegister(email, 'Form12345', { nui: '12 34' }), 'ERR:eko_nui_format');
+    assert.equal(siteRegister(email, 'Form12345', { phone: '123' }), 'ERR:eko_phone_format');
+    assert.equal(siteUser(email), 'NONE', 'nothing created');
+    assert.equal(sql(`select count(*) from auth.users where email='${email}'`), '0');
+    const form = php(`do_action('woocommerce_register_form_start');`);
+    for (const f of ['billing_first_name', 'billing_last_name', 'billing_company', 'eko_nui', 'billing_phone']) assert.match(form, new RegExp(`name="${f}"[^>]*required`));
+    assert.match(form, /Numri unik i biznesit \(NUI\)/);
   });
 
   test('e-mail that already has an app account: not registered again; logging in with the app password creates the website user', async () => {

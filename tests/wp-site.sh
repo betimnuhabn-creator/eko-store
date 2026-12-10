@@ -28,8 +28,10 @@ for i in $(seq 60); do "${CLI[@]}" db check >/dev/null 2>&1 && break; sleep 2; d
 "${CLI[@]}" role create wholesale_customer "Wholesale Customer" >/dev/null 2>&1 || true
 "${CLI[@]}" rewrite structure '/%postname%/' --hard >/dev/null
 docker exec eko-wp mkdir -p /var/www/html/wp-content/mu-plugins
-( echo '<?php'; cat docs/wordpress/eko-account-link.php ) > /tmp/eko-account-link.php
-docker cp /tmp/eko-account-link.php eko-wp:/var/www/html/wp-content/mu-plugins/eko-account-link.php
+for snip in eko-account-link eko-register-fields; do
+  ( echo '<?php'; cat docs/wordpress/$snip.php ) > /tmp/$snip.php
+  docker cp /tmp/$snip.php eko-wp:/var/www/html/wp-content/mu-plugins/$snip.php
+done
 docker exec eko-wp chown -R www-data:www-data /var/www/html/wp-content/mu-plugins
 for i in $(seq 30); do curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8079/wp-json/eko/v1/verify | grep -q 401 && break; sleep 2; done
 echo "wordpress up: $(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8079/wp-json/eko/v1/verify)"

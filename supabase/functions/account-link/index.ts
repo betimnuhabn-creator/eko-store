@@ -13,7 +13,7 @@
 // POST { action: "exists", email }                    (the website registration form; secret)
 //   → { exists }: an e-mail that already has an app account is not registered again on the
 //     website; the customer logs in there with the app password instead.
-// POST { action: "wp_register", email, password, full_name, phone, business_name }  (secret)
+// POST { action: "wp_register", email, password, full_name, phone, business_name, business_number, requested_wholesale }  (secret)
 //   → a customer registered on the website: the app account is created at once (same password),
 //     so the customer shows in the app / panel before ever opening the app.
 //
@@ -176,6 +176,10 @@ Deno.serve(async (req) => {
       const meta: Json = { full_name: clip(body.full_name, 200), phone: clip(body.phone, 50) };
       const biz = clip(body.business_name, 200);
       if (biz) meta.business_name = biz;
+      const nui = clip(body.business_number, 50);
+      if (nui) meta.business_number = nui;
+      // a company registered on the website → wholesale request (approved by an administrator, never automatically)
+      if (biz && body.requested_wholesale === true) meta.requested_wholesale = true;
       const id = await createLinkedUser(email, password, meta);
       return reply(200, id ? { ok: true, result: 'created' } : { ok: false, error: 'create_failed' });
     }
