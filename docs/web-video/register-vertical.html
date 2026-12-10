@@ -93,7 +93,7 @@ label{display:block;font-size:13px;margin:0 0 6px}label em{color:#c00;font-style
 <div id="title">
   <img src="../play-store/icon-512.png" alt="">
   <h1>Si të regjistroheni në eko-store.com</h1>
-  <p>Llogari për klientë me shumicë,<br>në 4 hapa</p>
+  <p>Llogari për klientë me shumicë (biznese),<br>në 4 hapa</p>
   <div class="pill">www.eko-store.com</div>
 </div>
 
@@ -129,9 +129,14 @@ label{display:block;font-size:13px;margin:0 0 6px}label em{color:#c00;font-style
             <label>Fjalëkalimi <em>*</em></label><div class="inp"></div>
             <span class="btn">Kyçu</span> <span class="link" style="margin-left:10px">Keni harruar fjalëkalimin?</span></div></div>
           <div class="col"><h2 class="serif">Regjistrohu</h2><div class="box">
+            <p class="small" style="color:#14213d;font-weight:500">Regjistrimi është vetëm për klientë me shumicë (biznese). Pas regjistrimit, llogaria aprovohet nga EKO SHPK brenda 24 orësh.</p>
+            <label>Emri <em>*</em></label><div class="inp rf" data-v="Arben"></div>
+            <label>Mbiemri <em>*</em></label><div class="inp rf" data-v="Krasniqi"></div>
+            <label>Emri i firmës <em>*</em></label><div class="inp rf" data-v="Biznesi Juaj SH.P.K."></div>
+            <label>Numri unik i biznesit (NUI) <em>*</em></label><div class="inp rf" data-v="811234567"></div>
+            <label>Telefoni <em>*</em></label><div class="inp rf" data-v="+383 44 123 456"></div>
             <label>Adresa email <em>*</em></label><div class="inp" id="regmail"></div>
             <p class="small">Një link për të vendosur fjalëkalimin e ri do t'ju dërgohet në adresën tuaj email.</p>
-            <p class="small">Të dhënat tuaja personale përdoren për llogarinë dhe porositë tuaja, sipas politikës së privatësisë.</p>
             <span class="btn" id="regbtn">Regjistrohu</span></div></div>
         </div>
         <div id="acc-done" class="hide">
@@ -177,7 +182,13 @@ const $ = (s) => document.querySelector(s);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const show = (id) => document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === id));
 const only = (id) => ['s-home', 's-acc', 's-shop'].forEach((s) => $('#' + s).classList.toggle('hide', s !== id));
-const scrollTo = (px) => { $('#scroller').style.transform = `translateY(${-px}px)`; };
+let cur = 0;
+const scrollTo = (px) => { cur = Math.max(0, px); $('#scroller').style.transform = `translateY(${-cur}px)`; };
+async function ensure(el) {   // scroll the page so that el sits in the upper part of the phone screen
+  const r = el.getBoundingClientRect(), vp = $('#vp').getBoundingClientRect();
+  const y = (r.top - vp.top) / 1.58;
+  if (y < 120 || y > 380) { scrollTo(cur + y - 200); await sleep(750); }
+}
 function cap(n, t, s) { $('#capn').textContent = n; $('#capt').textContent = t; $('#caps').textContent = s; $('#cap').classList.add('on'); }
 async function tap(el) {
   const r = el.getBoundingClientRect(), c = $('#tap');
@@ -205,11 +216,11 @@ async function run() {
   await tap($('#usericon'));
   $('#urlt').textContent = 'eko-store.com/my-account/';
   only('s-acc');
-  cap(2, 'Regjistrohuni me email-in tuaj aktiv', 'Te "Regjistrohu", shkruani email-in');
+  cap(2, 'Plotësoni të dhënat e firmës', 'Emri, mbiemri, emri i firmës, NUI, telefoni dhe email-i aktiv');
   await sleep(1300);
-  scrollTo(360); await sleep(1200);
-  await tap($('#regmail')); await type($('#regmail'), 'emri@biznesi-juaj.com');
-  await tap($('#regbtn'));
+  for (const f of document.querySelectorAll('.rf')) { await ensure(f); await tap(f); await type(f, f.dataset.v, 60); }
+  await ensure($('#regmail')); await tap($('#regmail')); await type($('#regmail'), 'emri@biznesi-juaj.com', 60);
+  await ensure($('#regbtn')); await tap($('#regbtn'));
   $('#mailshow').textContent = 'emri@biznesi-juaj.com';
   scrollTo(0); $('#acc-forms').classList.add('hide'); $('#acc-done').classList.remove('hide');
   await sleep(2600);
