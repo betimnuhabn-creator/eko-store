@@ -12,6 +12,7 @@
 // 4. Role "Wholesale Customer" given/removed here → approved/revoked in the app.
 // 6. /wp-json/eko/v1/delete  – a customer deleted in the app → the LINKED website user is deleted
 //    too (orders are kept). A website user that is not linked is never deleted from the app.
+// 7. A customer deleted here (Users → Delete) → the LINKED app account is deleted too.
 // Administrators / shop managers are never linked or changed. Passwords are never stored in plain text or logged.
 
 // ▼▼ The same long random value as EKO_LINK_SECRET in Supabase → Edge Functions → Secrets ▼▼
@@ -172,6 +173,7 @@ add_action( 'rest_api_init', function () {
 				return array( 'ok' => true, 'result' => 'not_linked' );
 			}
 			require_once ABSPATH . 'wp-admin/includes/user.php';
+			$GLOBALS['eko_link_quiet'] = true;   // the app account is already gone: nothing to send back
 			$admins = get_users( array( 'role' => 'administrator', 'number' => 1, 'fields' => 'ID', 'orderby' => 'ID' ) );
 			// anything the user wrote goes to the first administrator; WooCommerce orders stay
 			$done = wp_delete_user( $u->ID, $admins ? (int) $admins[0] : null );
@@ -245,3 +247,19 @@ add_action( 'woocommerce_created_customer', function ( $customer_id, $data, $pas
 		update_user_meta( $customer_id, 'eko_link', 1 );   // both accounts made together: password changes follow
 	}
 }, 10, 3 );
+
+// 7. Customer deleted here → the linked app account is deleted too (orders are kept in both).
+add_action( 'delete_user', function ( $user_id ) {
+	if ( ! empty( $GLOBALS['eko_link_quiet'] ) || ! eko_link_ready() ) {
+		return;
+	}
+	$u = get_user_by( 'id', $user_id );
+	if ( ! $u || eko_link_is_staff( $u ) || ! is_email( $u->user_email ) ) {
+		return;
+	}
+	eko_link_call( array(
+		'action'    => 'wp_deleted',
+		'email'     => $u->user_email,
+		'wp_linked' => (bool) get_user_meta( $user_id, 'eko_link', true ),
+	) );
+}, 10, 1 );

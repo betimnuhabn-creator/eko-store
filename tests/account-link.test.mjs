@@ -287,6 +287,54 @@ describe('deleted in the app → the linked website account is deleted too', () 
   });
 });
 
+describe('deleted on the website → the linked app account is deleted too', () => {
+  const wpDelete = (email) => php(`require_once ABSPATH . 'wp-admin/includes/user.php'; $u = get_user_by('email', ${JSON.stringify(email)}); echo wp_delete_user($u->ID) ? 'OK' : 'ERR';`);
+  const appExists = (email) => sql(`select count(*) from auth.users where email='${email}'`);
+
+  test('registered on the website, deleted there → gone in the app (audit "website"), orders kept', async () => {
+    const email = uniq('wpdel');
+    assert.equal(siteRegister(email, 'WpDel12345'), 'OK:1');
+    const id = sql(`select id from auth.users where email='${email}'`);
+    const orderId = sql(`insert into public.orders (customer_id, status, total, delivery_name) values ('${id}', 'delivered', 10, 'Dita Reg') returning id`).split('\n')[0].trim();
+    assert.equal(wpDelete(email), 'OK');
+    assert.equal(appExists(email), '0');
+    assert.equal(sql(`select via from public.account_deletion_audit where deleted_user_id='${id}'`), 'website');
+    assert.equal(sql(`select coalesce(customer_id::text, 'unlinked') from public.orders where id='${orderId}'`), 'unlinked', 'the order stays');
+  });
+
+  test('a website customer who came to the app (app account made from the website) → deleted too', async () => {
+    const email = uniq('wpdel2');
+    siteCreate(email, 'WpDel2Pass1');
+    assert.equal(await appLoginWithLink(email, 'WpDel2Pass1'), true);
+    assert.equal(wpDelete(email), 'OK');
+    assert.equal(appExists(email), '0');
+  });
+
+  test('not linked (made separately in each place) → the app account stays; administrators never', async () => {
+    const u = await signUp('wpnolink');
+    siteCreate(u.email, 'Separate123');
+    assert.equal(wpDelete(u.email), 'OK');
+    assert.equal(appExists(u.email), '1', 'app account untouched');
+    assert.equal(await appLogin(u.email, 'secret123'), true);
+    // the endpoint itself: secret needed; administrators skipped
+    const call = (body, secret) => fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(secret ? { 'X-EKO-Link': secret } : {}) }, body: JSON.stringify(body) });
+    assert.equal((await call({ action: 'wp_deleted', email: u.email, wp_linked: true })).status, 401);
+    assert.deepEqual(await (await call({ action: 'wp_deleted', email: admin.email, wp_linked: true }, LINK)).json(), { ok: true, result: 'skipped' });
+    assert.equal(appExists(admin.email), '1');
+  });
+
+  test('deleted in the app → website deleted → nothing sent back (no loop, no error)', async () => {
+    const email = uniq('noloop');
+    assert.equal(siteRegister(email, 'NoLoop12345'), 'OK:1');
+    const id = sql(`select id from auth.users where email='${email}'`);
+    const r = await fetch(`${URL}/functions/v1/delete-account`, { method: 'POST', headers: { apikey: KEY, Authorization: `Bearer ${admin.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'admin_delete', user_id: id, admin_password: 'secret123' }) });
+    assert.equal((await r.json()).website, 'deleted');
+    assert.equal(siteUser(email), 'NONE');
+    assert.equal(sql(`select string_agg(via, ',') from public.account_deletion_audit where deleted_user_id='${id}'`), 'admin', 'deleted once, by the administrator');
+  });
+});
+
 describe('app login screen (Expo web build of the Android screens)', () => {
   test('a website-only customer logs into the app with the website e-mail and password', async () => {
     const { spawn } = await import('node:child_process');

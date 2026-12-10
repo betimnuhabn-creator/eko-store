@@ -16,6 +16,8 @@
 // POST { action: "wp_register", email, password, full_name, phone, business_name, business_number, requested_wholesale }  (secret)
 //   → a customer registered on the website: the app account is created at once (same password),
 //     so the customer shows in the app / panel before ever opening the app.
+// POST { action: "wp_deleted", email, wp_linked }     (the website; secret)
+//   → a customer deleted on the website: the LINKED app account is deleted too (orders kept).
 //
 // Linked accounts: an app account created through the link carries app_metadata.eko_link.
 // Only such accounts follow a password changed on the website; an app account the customer
@@ -182,6 +184,14 @@ Deno.serve(async (req) => {
       if (biz && body.requested_wholesale === true) meta.requested_wholesale = true;
       const id = await createLinkedUser(email, password, meta);
       return reply(200, id ? { ok: true, result: 'created' } : { ok: false, error: 'create_failed' });
+    }
+    if (body.action === 'wp_deleted') {
+      if (!info) return reply(200, { ok: true, result: 'none' });
+      if (info.role === 'admin') return reply(200, { ok: true, result: 'skipped' });
+      // only linked accounts: the website one made from the app, or the app one made from the website
+      if (body.wp_linked !== true && !(await isLinked(info.id))) return reply(200, { ok: true, result: 'not_linked' });
+      await rpc('link_delete_account', { p_user: info.id });
+      return reply(200, { ok: true, result: 'deleted' });
     }
     if (body.action === 'wholesale') {
       if (!info || info.role === 'admin') return reply(200, { ok: true, result: 'no_app_account' });

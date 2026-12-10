@@ -26,7 +26,7 @@ const EKO_DEFINER_FUNCTIONS = [
   'woo_dispatch', 'woo_order_status_trigger', 'admin_woo_status', 'admin_woo_set_orders', 'admin_woo_retry_orders', 'admin_woo_products',
   'woo_import_order', 'woo_orders_polled',
   'link_rate_ok', 'link_user_info', 'link_set_wholesale', 'link_wholesale_trigger', 'link_claim_jobs', 'link_finish_job',
-  'woo_price_keep_trigger', 'woo_price_trigger', 'woo_claim_price_jobs', 'woo_finish_price_job']).sort();
+  'woo_price_keep_trigger', 'woo_price_trigger', 'woo_claim_price_jobs', 'woo_finish_price_job', 'link_delete_account']).sort();
 const AUTHENTICATED_EXEC = [
   'admin_archive_order', 'admin_cancel_offer', 'admin_cancel_order', 'admin_delete_category', 'admin_delete_product',
   'admin_get_promo_settings', 'admin_list_offers', 'admin_restore_order',
@@ -106,7 +106,7 @@ describe('database catalog audit', () => {
       'woo_claim_order_jobs(integer)', 'woo_finish_order_job(bigint,bigint,text)',
       'woo_import_order(jsonb)', 'woo_orders_polled(timestamp with time zone)',
       'link_rate_ok(text)', 'link_user_info(text)', 'link_set_wholesale(uuid,boolean)', 'link_claim_jobs(integer)', 'link_finish_job(bigint,text)',
-      'woo_claim_price_jobs(integer)', 'woo_finish_price_job(bigint,integer,text)']) {
+      'woo_claim_price_jobs(integer)', 'woo_finish_price_job(bigint,integer,text)', 'link_delete_account(uuid)']) {
       assert.equal(sql(`select has_function_privilege('service_role','public.${f}','execute')`), 't');
       assert.equal(sql(`select has_function_privilege('authenticated','public.${f}','execute')`), 'f');
       assert.equal(sql(`select has_function_privilege('anon','public.${f}','execute')`), 'f');
