@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<title>EKO Store – regjistrimi</title>
+<style>
+@font-face{font-family:Inter;src:url(/usr/share/fonts/opentype/inter/Inter-Regular.otf);font-weight:400}
+@font-face{font-family:Inter;src:url(/usr/share/fonts/opentype/inter/Inter-Medium.otf);font-weight:500}
+@font-face{font-family:Inter;src:url(/usr/share/fonts/opentype/inter/Inter-SemiBold.otf);font-weight:600}
+@font-face{font-family:Inter;src:url(/usr/share/fonts/opentype/inter/Inter-Bold.otf);font-weight:700}
+:root{--blue:#0b5cb5;--blue2:#0166B4;--sky:#eaf4fb;--ink:#14213d;--muted:#5b6b82;--line:#d6e2ee}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#cfd8e3;font-family:Inter,sans-serif;color:var(--ink)}
+.serif{font-family:"DejaVu Serif",Georgia,serif;font-weight:400}
+/* browser window */
+#win{position:absolute;left:60px;top:40px;width:1800px;height:1000px;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 30px 80px rgba(0,30,60,.35)}
+#chrome{height:86px;background:#dfe7ee;display:flex;flex-direction:column}
+.tabs{height:40px;display:flex;align-items:flex-end;padding-left:90px;gap:6px;position:relative}
+.dots{position:absolute;left:18px;top:14px;display:flex;gap:8px}.dots i{width:13px;height:13px;border-radius:50%;display:block}
+.tab{background:#fff;border-radius:10px 10px 0 0;padding:9px 18px;font-size:14px;display:flex;gap:8px;align-items:center;min-width:240px}
+.tab img{width:16px;height:16px;border-radius:4px}
+.bar{flex:1;background:#fff;display:flex;align-items:center;padding:0 16px;gap:14px;border-bottom:1px solid #cfd8e3}
+.url{flex:1;height:32px;border-radius:16px;background:#eef2f6;display:flex;align-items:center;padding:0 16px;font-size:16px;color:#333;gap:8px}
+.url b{font-weight:500}
+.caret{display:inline-block;width:2px;height:18px;background:#333;animation:blink 1s steps(1) infinite;vertical-align:middle}
+@keyframes blink{50%{opacity:0}}
+#page{position:absolute;top:86px;left:0;right:0;bottom:0;overflow:hidden;background:var(--sky)}
+.view{position:absolute;inset:0;opacity:0;transition:opacity .45s}
+.view.on{opacity:1}
+/* site header */
+header{height:118px;background:#fff;display:flex;align-items:center;padding:0 110px;gap:60px}
+header .logo{width:62px;height:62px}
+.search{display:flex;height:50px;width:620px;border:1.5px solid var(--blue);border-radius:4px;overflow:hidden}
+.search span{flex:1;display:flex;align-items:center;padding:0 18px;color:#9aa6b4;font-style:italic;font-size:16px}
+.search b{width:56px;background:var(--blue);display:grid;place-items:center}
+nav{display:flex;gap:26px;font-size:19px;margin-left:auto;align-items:center}
+nav a{color:#24324a}nav a.act{color:var(--blue)}
+.ic{width:26px;height:26px;fill:var(--blue)}
+.crumb{color:#6b7a90;font-size:17px;margin:44px 0 0 320px}
+h1.title{font-size:64px;margin:22px 0 0 320px}
+/* home */
+.hero{margin:40px 320px 0;height:420px;border-radius:16px;background:linear-gradient(120deg,#0166B4,#003466);color:#fff;display:flex;align-items:center;padding:0 70px;gap:60px;position:relative;overflow:hidden}
+.hero h2{font-size:52px;line-height:1.1}.hero p{font-size:22px;margin-top:16px;color:#d6e8f8}
+.hero .ring{position:absolute;right:-80px;top:-80px;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.08)}
+.cats{margin:34px 320px 0;display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.cat{background:#fff;border-radius:14px;height:150px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:600;color:#24324a;flex-direction:column;gap:10px}
+.cat i{width:54px;height:54px;border-radius:12px;background:var(--sky);display:block}
+/* my account */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:70px;margin:40px 320px 0}
+.col h2{font-size:36px;margin-bottom:22px}
+.box{border:1px solid var(--line);border-radius:6px;padding:34px;background:#fff;min-height:430px}
+label{display:block;font-size:17px;margin:0 0 8px}label em{color:#c00;font-style:normal}
+.inp{height:52px;border:1px solid #c9d5e2;border-radius:4px;background:#fff;display:flex;align-items:center;padding:0 16px;font-size:18px;margin-bottom:22px;transition:border-color .2s,box-shadow .2s}
+.inp.focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(11,92,181,.15)}
+.small{font-size:16px;color:var(--muted);line-height:1.5;margin-bottom:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 34px;background:var(--blue);color:#fff;border-radius:6px;font-weight:600;font-size:18px;transition:transform .15s,filter .15s}
+.btn.press{transform:scale(.96);filter:brightness(.9)}
+.link{color:var(--blue);font-size:16px}
+.notice{margin:28px 320px 0;background:#fff;border-left:5px solid #1e8e3e;padding:22px 28px;font-size:19px;border-radius:4px;display:flex;gap:14px;align-items:center;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.notice.warn{border-color:#e0a100}
+/* mail */
+#mail{background:#f3f5f8}
+.mailtop{height:70px;background:#fff;display:flex;align-items:center;padding:0 36px;gap:18px;border-bottom:1px solid #e3e8ee;font-size:20px;font-weight:600;color:#3c4a5e}
+.mailbody{display:grid;grid-template-columns:260px 1fr;height:calc(100% - 70px)}
+.side{padding:24px;font-size:17px;color:#3c4a5e;display:flex;flex-direction:column;gap:16px}.side b{background:#dbe7f5;border-radius:20px;padding:8px 16px}
+.msg{background:#fff;margin:24px 40px 24px 0;border-radius:12px;padding:40px 54px}
+.msg h3{font-size:30px;margin-bottom:20px}
+.from{display:flex;gap:14px;align-items:center;margin-bottom:30px;color:#5b6b82;font-size:16px}
+.from img{width:46px;height:46px;border-radius:50%}
+.mailcard{border:1px solid #e3e8ee;border-radius:10px;max-width:720px;overflow:hidden}
+.mailcard .h{background:var(--blue2);color:#fff;padding:24px 34px;font-size:24px;font-weight:700}
+.mailcard .c{padding:30px 34px;font-size:18px;line-height:1.6}
+/* products */
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:24px;margin:30px 320px 0}
+.card{background:#fff;border-radius:14px;padding:18px;height:420px;display:flex;flex-direction:column}
+.ph{height:200px;border-radius:10px;background:linear-gradient(160deg,#f6f9fc,#e5edf5);display:grid;place-items:center}
+.ph div{width:70px;height:130px;border-radius:30px;background:linear-gradient(90deg,#e9edf1,#fff,#d7dde3);box-shadow:inset 0 -6px 0 #c8d0d8}
+.card h4{font-family:"DejaVu Serif",Georgia,serif;font-weight:400;font-size:19px;margin-top:14px}
+.card .k{color:#8a97a8;font-size:15px;margin-top:6px}
+.card .pr{font-weight:700;font-size:18px;margin-top:12px;min-height:24px}
+.card .wait{color:#a26b00;font-size:15px;margin-top:12px}
+.card .btn{height:44px;font-size:16px;margin-top:auto;padding:0 20px}
+.hide{display:none!important}
+/* overlay captions */
+#cap{position:absolute;left:0;right:0;bottom:0;height:150px;background:linear-gradient(180deg,rgba(0,40,80,0),rgba(0,40,80,.85) 40%);display:flex;align-items:flex-end;padding:0 110px 34px;gap:26px;opacity:0;transition:opacity .4s;z-index:20}
+#cap.on{opacity:1}
+#cap .n{width:74px;height:74px;border-radius:50%;background:#fff;color:var(--blue2);display:grid;place-items:center;font-size:38px;font-weight:800;flex:none}
+#cap .t{color:#fff;font-size:40px;font-weight:700;line-height:1.1}
+#cap .s{color:#cfe3f6;font-size:24px;font-weight:500;margin-top:6px}
+#title{position:absolute;inset:0;background:linear-gradient(135deg,#0166B4,#003466);z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;gap:20px;transition:opacity .6s}
+#title img{width:170px;height:170px;border-radius:38px;background:#fff}
+#title h1{font-size:68px}#title p{font-size:30px;color:#d6e8f8}
+#title .pill{margin-top:16px;background:#fff;color:#0166B4;font-weight:700;font-size:26px;border-radius:40px;padding:14px 34px}
+#cursor{position:absolute;left:1500px;top:700px;width:34px;height:34px;z-index:40;transition:left .9s cubic-bezier(.4,0,.2,1),top .9s cubic-bezier(.4,0,.2,1);pointer-events:none;filter:drop-shadow(0 3px 4px rgba(0,0,0,.35))}
+#click{position:absolute;width:60px;height:60px;border-radius:50%;border:3px solid var(--blue);z-index:39;opacity:0;pointer-events:none}
+#click.go{animation:ring .5s ease-out}
+@keyframes ring{from{opacity:.9;transform:scale(.3)}to{opacity:0;transform:scale(1.4)}}
+</style>
+</head>
+<body>
+<div id="title">
+  <img src="../play-store/icon-512.png" alt="">
+  <h1>Si të regjistroheni në eko-store.com</h1>
+  <p>Llogari për klientë me shumicë, në 4 hapa</p>
+  <div class="pill">www.eko-store.com</div>
+</div>
+
+<div id="win">
+  <div id="chrome">
+    <div class="tabs"><div class="dots"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+      <div class="tab"><img src="../play-store/icon-512.png" alt=""><span id="tabt">Skedë e re</span></div></div>
+    <div class="bar">
+      <svg width="20" height="20" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" stroke="#5b6b82" stroke-width="2.4" fill="none"/></svg>
+      <svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke="#aab4c0" stroke-width="2.4" fill="none"/></svg>
+      <div class="url"><svg width="14" height="14" viewBox="0 0 24 24"><path d="M6 10V8a6 6 0 1112 0v2h1v12H5V10zm2 0h8V8a4 4 0 10-8 0z" fill="#5b6b82"/></svg><b id="urlt"></b><span class="caret" id="caret"></span></div>
+    </div>
+  </div>
+  <div id="page">
+    <div class="view" id="v-blank" style="background:#fff"></div>
+
+    <div class="view" id="v-site">
+      <header>
+        <img class="logo" src="../play-store/icon-512.png" alt="">
+        <div class="search"><span>Kërko produkte</span><b><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7" stroke="#fff" stroke-width="2.4" fill="none"/><path d="M15 15l6 6" stroke="#fff" stroke-width="2.4"/></svg></b></div>
+        <nav><a>Ballina</a><a>Dyqani</a><a>Kategoritë ▾</a><a>Rreth nesh</a><a>Kontakti</a>
+          <svg class="ic" viewBox="0 0 24 24"><path d="M6 8h12l-1 13H7zM9 8V6a3 3 0 016 0v2" stroke="#0b5cb5" stroke-width="2" fill="#0b5cb5"/></svg>
+          <svg class="ic" id="usericon" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4.5"/><path d="M3 22c0-5 4-8 9-8s9 3 9 8z"/></svg></nav>
+      </header>
+
+      <div id="s-home">
+        <div class="hero"><div class="ring"></div><div><h2 class="serif">Sanitari, hidrosanitari<br>dhe ngrohje</h2><p>Çmime me shumicë për bizneset e aprovuara · EKO SHPK, Ferizaj</p></div></div>
+        <div class="cats"><div class="cat"><i></i>Instalime</div><div class="cat"><i></i>Ngrohës Uji</div><div class="cat"><i></i>Sanitari</div><div class="cat"><i></i>Aksesorë për banjo</div></div>
+      </div>
+
+      <div id="s-acc" class="hide">
+        <div class="crumb">Ballina / Llogaria ime</div>
+        <h1 class="title serif">Llogaria ime</h1>
+        <div id="acc-forms" class="cols">
+          <div class="col"><h2 class="serif">Kyçu</h2><div class="box">
+            <label>Emri i përdoruesit ose email <em>*</em></label><div class="inp"></div>
+            <label>Fjalëkalimi <em>*</em></label><div class="inp"></div>
+            <div style="display:flex;gap:18px;align-items:center"><span class="btn">Kyçu</span><span class="small" style="margin:0">☐ Më mbaj mend</span></div>
+            <p style="margin-top:20px"><span class="link">Keni harruar fjalëkalimin?</span></p></div></div>
+          <div class="col"><h2 class="serif">Regjistrohu</h2><div class="box">
+            <label>Adresa email <em>*</em></label><div class="inp" id="regmail"></div>
+            <p class="small">Një link për të vendosur fjalëkalimin e ri do t'ju dërgohet në adresën tuaj email.</p>
+            <p class="small">Të dhënat tuaja personale përdoren për llogarinë dhe porositë tuaja, sipas politikës së privatësisë.</p>
+            <span class="btn" id="regbtn">Regjistrohu</span></div></div>
+        </div>
+        <div id="acc-done" class="hide">
+          <div class="notice">✅ Llogaria juaj u krijua. Një link për të vendosur fjalëkalimin u dërgua në <b style="margin-left:6px" id="mailshow"></b></div>
+          <div class="notice warn">⏳ Llogaria juaj pret aprovimin si klient shumice (brenda 24 orësh).</div>
+        </div>
+        <div id="acc-pass" class="hide">
+          <div class="cols" style="grid-template-columns:1fr"><div class="col" style="max-width:760px"><h2 class="serif">Vendosni fjalëkalimin e ri</h2><div class="box" style="min-height:0">
+            <label>Fjalëkalimi i ri <em>*</em></label><div class="inp" id="pw1"></div>
+            <label>Përsëritni fjalëkalimin e ri <em>*</em></label><div class="inp" id="pw2"></div>
+            <span class="btn" id="pwbtn">Ruaj</span></div></div></div>
+        </div>
+      </div>
+
+      <div id="s-shop" class="hide">
+        <div class="crumb">Ballina / Dyqani</div>
+        <h1 class="title serif">Dyqani</h1>
+        <div class="notice warn" id="shopnote">⏳ Llogaria juaj pret aprovimin si klient shumice. Çmimet shfaqen pas aprovimit.</div>
+        <div class="grid">
+          <div class="card"><div class="ph"><div></div></div><h4>Akumulues (Buffer)</h4><div class="k">Bufer Akumulues</div><div class="pr p">Çmimi me shumicë: €117.00 – €198.00</div><div class="wait w">Llogaria juaj pret aprovimin</div><span class="btn b">Shto në shportë</span></div>
+          <div class="card"><div class="ph"><div></div></div><h4>Bufer Akumulues</h4><div class="k">Bufer Akumulues</div><div class="pr p">Çmimi me shumicë: €289.00 – €550.00</div><div class="wait w">Llogaria juaj pret aprovimin</div><span class="btn b">Shto në shportë</span></div>
+          <div class="card"><div class="ph"><div style="width:120px;height:90px;border-radius:8px"></div></div><h4>Buton dual Olimpos White</h4><div class="k">Fontan Muri</div><div class="pr p">Çmimi me shumicë: €10.00</div><div class="wait w">Llogaria juaj pret aprovimin</div><span class="btn b">Shto në shportë</span></div>
+          <div class="card"><div class="ph"><div style="width:60px;height:150px;border-radius:6px"></div></div><h4>Fontan muri Visam Slim80</h4><div class="k">Fontan Muri</div><div class="pr p">Çmimi me shumicë: €65.00</div><div class="wait w">Llogaria juaj pret aprovimin</div><span class="btn b">Shto në shportë</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view" id="mail">
+      <div class="mailtop">✉️ Posta juaj</div>
+      <div class="mailbody">
+        <div class="side"><b>Inbox (1)</b><span>Me yll</span><span>Të dërguara</span></div>
+        <div class="msg">
+          <h3>Llogaria juaj në EKO Store u krijua</h3>
+          <div class="from"><img src="../play-store/icon-512.png" alt=""><div><b style="color:#14213d">EKO Store</b> &lt;info@eko-store.com&gt;<br>për mua · tani</div></div>
+          <div class="mailcard"><div class="h">Mirë se vini në EKO Store</div><div class="c">
+            Faleminderit që u regjistruat në eko-store.com.<br>Për të vendosur fjalëkalimin tuaj, klikoni butonin më poshtë:<br><br>
+            <span class="btn" id="mailbtn">Vendosni fjalëkalimin</span></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="cap"><div class="n" id="capn">1</div><div><div class="t" id="capt"></div><div class="s" id="caps"></div></div></div>
+<div id="click"></div>
+<svg id="cursor" viewBox="0 0 24 24"><path d="M4 2l15 11-6.5 1.2L16 21l-3 1.4-3.4-6.8L4 20z" fill="#fff" stroke="#111" stroke-width="1.3"/></svg>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const show = (id) => { document.querySelectorAll('.view').forEach((v) => v.classList.toggle('on', v.id === id)); };
+const only = (id) => ['s-home', 's-acc', 's-shop'].forEach((s) => $('#' + s).classList.toggle('hide', s !== id));
+function cap(n, t, s) { $('#capn').textContent = n; $('#capt').textContent = t; $('#caps').textContent = s; $('#cap').classList.add('on'); }
+async function moveTo(el, dx = 0.5, dy = 0.5) {
+  const r = el.getBoundingClientRect();
+  $('#cursor').style.left = (r.left + r.width * dx - 6) + 'px';
+  $('#cursor').style.top = (r.top + r.height * dy - 4) + 'px';
+  await sleep(1000);
+}
+async function click(el) {
+  const r = el.getBoundingClientRect(), c = $('#click');
+  c.style.left = (r.left + r.width / 2 - 30) + 'px'; c.style.top = (r.top + r.height / 2 - 30) + 'px';
+  c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
+  if (el.classList.contains('btn')) { el.classList.add('press'); await sleep(160); el.classList.remove('press'); }
+  await sleep(450);
+}
+async function type(el, text, ms = 85, mask = false) {
+  el.classList.add('focus');
+  for (const ch of text) { el.textContent += mask ? '•' : ch; await sleep(ms); }
+  await sleep(300); el.classList.remove('focus');
+}
+async function run() {
+  await sleep(3200);
+  $('#title').style.opacity = 0;
+  show('v-blank');
+  cap(1, 'Hapni www.eko-store.com', 'Në kompjuter ose në telefon');
+  await sleep(900);
+  for (const ch of 'www.eko-store.com') { $('#urlt').textContent += ch; await sleep(90); }
+  await sleep(500);
+  $('#caret').style.display = 'none'; $('#urlt').textContent = 'eko-store.com'; $('#tabt').textContent = 'Eko Store – Sanitari & Ngrohje';
+  only('s-home'); show('v-site');
+  await sleep(1800);
+  await moveTo($('#usericon')); await click($('#usericon'));
+  $('#urlt').textContent = 'eko-store.com/my-account/'; $('#tabt').textContent = 'Llogaria ime – Eko Store';
+  only('s-acc');
+  cap(2, 'Regjistrohuni me email-in tuaj aktiv', 'Te "Regjistrohu", shkruani email-in dhe shtypni butonin');
+  await sleep(1400);
+  await moveTo($('#regmail'), 0.2); await click($('#regmail'));
+  await type($('#regmail'), 'emri@biznesi-juaj.com');
+  await moveTo($('#regbtn')); await click($('#regbtn'));
+  $('#mailshow').textContent = 'emri@biznesi-juaj.com';
+  $('#acc-forms').classList.add('hide'); $('#acc-done').classList.remove('hide');
+  await sleep(2600);
+  cap(2, 'Hapni email-in dhe klikoni linkun', 'Vendosni fjalëkalimin tuaj');
+  $('#tabt').textContent = 'Posta juaj'; $('#urlt').textContent = 'Posta juaj – Inbox';
+  show('mail');
+  await sleep(1800);
+  await moveTo($('#mailbtn')); await click($('#mailbtn'));
+  $('#tabt').textContent = 'Llogaria ime – Eko Store'; $('#urlt').textContent = 'eko-store.com/my-account/lost-password/';
+  $('#acc-done').classList.add('hide'); $('#acc-pass').classList.remove('hide');
+  show('v-site');
+  await sleep(1000);
+  await moveTo($('#pw1'), 0.2); await click($('#pw1')); await type($('#pw1'), 'xxxxxxxxxx', 70, true);
+  await moveTo($('#pw2'), 0.2); await click($('#pw2')); await type($('#pw2'), 'xxxxxxxxxx', 70, true);
+  await moveTo($('#pwbtn')); await click($('#pwbtn'));
+  $('#urlt').textContent = 'eko-store.com/shop/'; $('#tabt').textContent = 'Dyqani – Eko Store';
+  only('s-shop');
+  document.querySelectorAll('.p,.b').forEach((e) => e.classList.add('hide'));
+  cap(3, 'Prisni aprovimin brenda 24 orësh', 'Pastaj shihni çmimet dhe vazhdoni blerjet');
+  await sleep(3400);
+  $('#shopnote').className = 'notice'; $('#shopnote').textContent = '✅ Llogaria juaj u aprovua si klient shumice. Mirë se vini!';
+  document.querySelectorAll('.p,.b').forEach((e) => e.classList.remove('hide'));
+  document.querySelectorAll('.w').forEach((e) => e.classList.add('hide'));
+  await sleep(1200);
+  await moveTo(document.querySelectorAll('.card .b')[2]); await click(document.querySelectorAll('.card .b')[2]);
+  await sleep(1400);
+  cap(4, 'Vlen vetëm për klientë me shumicë', 'Bizneset e aprovuara nga EKO SHPK');
+  await sleep(3400);
+  $('#cap').classList.remove('on');
+  const t = $('#title');
+  t.querySelector('h1').textContent = 'Regjistrohuni sot';
+  t.querySelector('p').textContent = 'Çmime me shumicë për bizneset · EKO SHPK, Ferizaj';
+  t.style.opacity = 1;
+  await sleep(3800);
+  document.title = 'DONE';
+}
+run();
+}
+</script>
+</body>
+</html>
