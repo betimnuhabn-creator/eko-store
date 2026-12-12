@@ -1,7 +1,7 @@
 import 'react-native-url-polyfill/auto';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 // ---------------------------------------------------------------------------
 // Supabase connection — the ONLY place the app reads it.
@@ -58,6 +58,18 @@ export const supabase = createClient(
     },
   },
 );
+
+// Phones: refresh the login only while the app is open (Supabase's advice for React Native).
+// Without this, Android can pause or kill the app in the middle of a background refresh: the
+// server has already replaced the refresh token, the phone never saved the new one, and the
+// next start is refused ("refresh token already used") — the customer is logged out.
+if (Platform.OS !== 'web' && isConfigured) {
+  if (AppState.currentState === 'active') supabase.auth.startAutoRefresh();
+  AppState.addEventListener('change', (state) => {
+    if (state === 'active') supabase.auth.startAutoRefresh();
+    else supabase.auth.stopAutoRefresh();
+  });
+}
 
 /** Sends queued notifications (push / e-mail). Fire-and-forget. */
 export function dispatchNotifications() {
