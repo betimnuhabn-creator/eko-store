@@ -1,0 +1,32 @@
+1. SCREEN RECORDING
+Attached to our reply in App Review: launch, registration, login, browsing, cart and order, order tracking, account deletion.
+
+2. PURPOSE AND AUDIENCE
+EKO Store is the ordering app of EKO SHPK, a plumbing, heating and bathroom supplies store in Ferizaj, Kosovo (www.eko-store.com). It is for EKO's retail customers and for business customers (installers, construction companies, shops). Instead of calling or visiting the store, customers browse the catalog with their own prices, see current offers, place orders and follow order status. Orders are physical goods, paid on delivery or by bank transfer.
+
+3. HOW TO USE THE APP
+- Sign in with the demo account in Sign-In Information (retail customer). The same account works on www.eko-store.com.
+- Catalog tab: categories and search; open a product to see price and details; add to cart.
+- Offers tab (Ofertat): current discounts.
+- Cart (Shporta): checkout with address and phone; payment on delivery or bank transfer, no card data.
+- Orders tab (Porositë): order list and status.
+- Account tab (Llogaria): profile, notification settings, change password, sign out, and "Fshi llogarinë time" (Delete my account), which permanently deletes the account.
+- Registration: "Regjistrohu" on the login screen. Business customers enter company name and business number; EKO approves them manually, then wholesale prices appear. Before approval they see retail prices.
+- Language: Albanian by default; "EN" switches to English.
+
+4. EXTERNAL SERVICES
+- Supabase: database, user authentication and server functions.
+- Expo Push Notification Service and Apple Push Notification service: order and offer notifications.
+- EKO's WooCommerce website www.eko-store.com: shared customer accounts and product/price sync.
+No payment processors, no advertising or analytics SDKs, no AI services.
+
+5. REGIONAL DIFFERENCES
+None. The app works the same in all regions. Orders are fulfilled by EKO SHPK, mainly in Kosovo.
+
+6. REGULATED INDUSTRY / THIRD-PARTY MATERIAL
+Not applicable. EKO SHPK is a retailer of plumbing and heating products; product photos and texts are the same as on EKO's website www.eko-store.com.
+
+7. IN-APP PURCHASES
+None. Only physical goods are ordered, paid on delivery or by bank transfer outside the app.
+
+The app is not limited to specific businesses or employees: any customer can register and order.
